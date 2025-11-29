@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVP Master - Ứng dụng Phân tích & Xây dựng EVP</title>
+    
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Cấu hình Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- 3. React & Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Style bổ sung -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+    
+    <div id="root"></div>
+
+    <!-- 4. Mã nguồn Ứng dụng -->
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
+        import { 
+            Users, Building2, Swords, BarChart3, Info, CheckCircle2, AlertTriangle, 
+            Save, Trash2, TrendingUp, Heart, DollarSign, Briefcase, ShieldCheck, 
+            BookOpen, Copy, Lightbulb, HelpCircle, Target 
+        } from 'https://esm.sh/lucide-react@0.292.0';
+
+        // --- DỮ LIỆU MẪU (TEMPLATES) ---
+
+        const SAMPLE_SALES = {
+            persona: {
+                name: "Chuyên viên Kinh doanh B2B (Sales Hunter)",
+                expectations: { financial: 10, nonFinancial: 5, career: 9, environment: 6, culture: 7 },
+                notes: "Động lực chính là tiền và danh vọng. Thích môi trường cạnh tranh, muốn thăng tiến nhanh dựa trên kết quả thực tế."
+            },
+            company: {
+                name: "Công ty Chúng ta (SME)",
+                scores: { financial: 7, nonFinancial: 6, career: 6, environment: 8, culture: 9 },
+                details: {
+                    financial: "Lương cứng trung bình, hoa hồng 5% doanh thu.",
+                    nonFinancial: "Du lịch hè, team building hàng tháng.",
+                    career: "Lộ trình thăng tiến phụ thuộc vào quy mô team.",
+                    environment: "Thân thiện nhưng thiếu công cụ hỗ trợ bán hàng hiện đại.",
+                    culture: "Gia đình, tình cảm, sếp quan tâm đời sống."
+                }
+            },
+            competitor: {
+                name: "Tập đoàn Đối thủ",
+                scores: { financial: 9, nonFinancial: 8, career: 9, environment: 7, culture: 6 },
+                details: {
+                    financial: "Lương cứng cao gấp đôi, hoa hồng theo bậc thang (up to 10%).",
+                    nonFinancial: "Thưởng nóng ô tô, bảo hiểm VIP.",
+                    career: "Lộ trình rõ ràng: 6 tháng review lên Team Lead.",
+                    environment: "Áp lực doanh số cực cao (Up or Out).",
+                    culture: "Thực dụng, cá nhân chủ nghĩa."
+                }
+            },
+            analysis: {
+                insight: "Nhân sự Sales Hunter coi 'Tổng thu nhập' (Total Cash) và 'Cơ hội thăng tiến nhanh' là 2 tử huyệt cảm xúc. Họ sẵn sàng đánh đổi sự thoải mái, văn hóa tình cảm để lấy tài chính và vị trí.",
+                diagnosis: "Công ty ta đang dùng 'Văn hóa gia đình' và 'Môi trường thân thiện' (Environment & Culture điểm cao) để bù đắp cho sự thua kém về Tài chính. Tuy nhiên, với Sales Hunter, đây là chiến lược sai lầm. Sales Hunter không cần được 'vỗ về', họ cần 'công cụ săn mồi' và 'miếng thịt lớn'.",
+                strategy: "Thay đổi cơ cấu lương: Giảm lương cứng nếu cần, nhưng phải tăng % hoa hồng đột biến (khi vượt KPI) để tổng thu nhập có thể ngang bằng đối thủ. Vẽ lại lộ trình thăng tiến dựa hoàn toàn trên số liệu (VD: Đạt 5 tỷ doanh số -> Tự động lên Team Lead) thay vì chờ đợi quy mô team."
+            }
+        };
+
+        const SAMPLE_HOANGMINH_SALES = {
+            persona: {
+                name: "Nhân viên Bán lẻ (Retail Sales) - Ngành Mobile",
+                expectations: { financial: 9, nonFinancial: 6, career: 5, environment: 8, culture: 7 },
+                notes: "Đặc thù lao động phổ thông/bán chuyên. Quan tâm nhất là 'Tiền tươi thóc thật' (Thu nhập thực nhận về tay) và môi trường làm việc vui vẻ, không quá gò bó quy trình như chuỗi lớn."
+            },
+            company: {
+                name: "Hoàng Minh Mobile (Cửa hàng tư nhân)",
+                scores: { financial: 7, nonFinancial: 5, career: 4, environment: 7, culture: 9 },
+                details: {
+                    financial: "Lương cứng 6tr + hoa hồng theo máy. Thu nhập TB 10-12tr.",
+                    nonFinancial: "Bảo hiểm đóng mức cơ bản sau 6 tháng. Thưởng lễ tết 500k-1tr.",
+                    career: "Làm lâu năm thì tăng lương cứng, ít cơ hội lên quản lý vì cửa hàng ít nhân sự.",
+                    environment: "Cửa hàng máy lạnh, bao ăn trưa, sếp dễ tính, linh hoạt giờ giấc.",
+                    culture: "Văn hóa gia đình, anh em đùm bọc, ứng lương thoải mái khi khó khăn."
+                }
+            },
+            competitor: {
+                name: "Thế Giới Di Động / CellphoneS",
+                scores: { financial: 8, nonFinancial: 9, career: 9, environment: 8, culture: 7 },
+                details: {
+                    financial: "Thu nhập tương đương hoặc nhỉnh hơn chút, nhưng ổn định. Thưởng cuối năm 3-4 tháng lương.",
+                    nonFinancial: "Bảo hiểm Full lương, chế độ thai sản, phép năm, du lịch company trip xịn.",
+                    career: "Lộ trình thăng tiến rõ ràng: NV -> Trưởng ca -> Quản lý siêu thị.",
+                    environment: "Chuyên nghiệp, máy lạnh, nhưng đứng suốt ca, soi camera, phạt quy trình gắt.",
+                    culture: "Kỷ luật sắt, áp lực KPI từng ngày."
+                }
+            },
+            analysis: {
+                insight: "Nhân sự bán lẻ phân khúc này thường sợ áp lực 'Kỷ luật sắt' và các quy trình phức tạp của chuỗi lớn (Big Corp). Họ thích sự linh hoạt và tình cảm (được ứng lương, được về sớm khi nhà có việc...).",
+                diagnosis: "Hoàng Minh Mobile thua đứt đối thủ về 'Phúc lợi' (Non-financial) và 'Lộ trình thăng tiến' (Career). Nếu đua về chế độ bảo hiểm hay lộ trình thăng chức thì không lại. Tuy nhiên, điểm mạnh tuyệt đối là 'Văn hóa gia đình' và sự linh hoạt.",
+                strategy: "Đừng cố bắt chước TGDĐ. Hãy đánh vào 'Thu nhập ngay lập tức' (Thưởng nóng theo ngày/tuần thay vì chờ cuối tháng) và 'Sự thấu hiểu'. USP tuyển dụng: 'Môi trường không áp lực quy trình, Sếp tâm lý, Bao ăn ở (nếu có), Thưởng nóng tiền mặt mỗi ngày'."
+            }
+        };
+
+        const SAMPLE_GERMAN_ENGINEER = {
+            persona: {
+                name: "Kỹ sư Tự động hóa (Chuẩn Đức)",
+                expectations: { financial: 7, nonFinancial: 8, career: 8, environment: 10, culture: 9 },
+                notes: "Cực kỳ coi trọng sự chính xác, quy trình rõ ràng và Work-Life Balance. Ghét OT vô lý và sự thiếu chuyên nghiệp."
+            },
+            company: {
+                name: "Nhà máy Chúng ta (Việt Nam)",
+                scores: { financial: 8, nonFinancial: 6, career: 7, environment: 5, culture: 6 },
+                details: {
+                    financial: "Lương cạnh tranh so với thị trường VN.",
+                    nonFinancial: "Cơm trưa, xe đưa đón.",
+                    career: "Được làm việc với máy móc mới.",
+                    environment: "Ồn ào, an toàn lao động mức cơ bản, hay OT phút chót.",
+                    culture: "Linh hoạt, xuề xòa, hay thay đổi kế hoạch ('tuỳ cơ ứng biến')."
+                }
+            },
+            competitor: {
+                name: "Công ty Bosch/Siemens",
+                scores: { financial: 8, nonFinancial: 9, career: 9, environment: 10, culture: 10 },
+                details: {
+                    financial: "Lương chuẩn Global, đóng bảo hiểm trên 100% lương.",
+                    nonFinancial: "Nghỉ phép 20 ngày/năm, làm việc hybrid.",
+                    career: "Đào tạo tại Đức, lộ trình Expert hoặc Manager rõ ràng.",
+                    environment: "An toàn tuyệt đối, quy trình chuẩn ISO, tôn trọng giờ nghỉ.",
+                    culture: "Chuyên nghiệp, minh bạch, tôn trọng kỹ thuật."
+                }
+            },
+            analysis: {
+                insight: "Với nhóm kỹ thuật cao cấp (đặc biệt mindset Âu/Mỹ), 'Sự chuyên nghiệp' (Professionalism) quan trọng hơn cả tiền lương chênh lệch nhỏ. Họ sợ nhất là sự lộn xộn, thiếu quy trình (Chaos) và thay đổi kế hoạch phút chót.",
+                diagnosis: "Công ty ta đang cạnh tranh sòng phẳng về Lương (Tài chính 8/10), nhưng lại thua hoàn toàn về Môi trường (Environment) và Văn hóa làm việc. Điểm chết người là 'Hay OT phút chót' và văn hóa 'xuề xòa'. Kỹ sư giỏi sẽ rời đi vì cảm thấy chuyên môn của họ không được tôn trọng trong một môi trường thiếu kỷ luật.",
+                strategy: "Không cần tăng lương. Hãy tập trung ngân sách vào việc chuẩn hóa quy trình (ISO, 5S), đầu tư trang thiết bị bảo hộ xịn sò và cam kết tôn trọng giờ làm việc. Biến sự 'An toàn & Kỷ luật' thành USP tuyển dụng."
+            }
+        };
+
+        const SAMPLE_HYUNDAI_MANAGER = {
+            persona: {
+                name: "Quản lý Cấp trung (Văn hóa Hàn Quốc)",
+                expectations: { financial: 8, nonFinancial: 9, career: 7, environment: 6, culture: 9 },
+                notes: "Trung thành, chịu áp lực cao, coi trọng 'thể diện' và phúc lợi cho gia đình (trường học cho con, y tế)."
+            },
+            company: {
+                name: "Công ty Liên doanh XYZ",
+                scores: { financial: 8, nonFinancial: 7, career: 8, environment: 7, culture: 7 },
+                details: {
+                    financial: "Lương thưởng cạnh tranh.",
+                    nonFinancial: "Thẻ chăm sóc sức khỏe, phụ cấp điện thoại.",
+                    career: "Có cơ hội luân chuyển nội bộ.",
+                    environment: "Văn phòng mở, tiện nghi.",
+                    culture: "Hòa đồng, nhưng thiếu sự gắn kết sâu sắc."
+                }
+            },
+            competitor: {
+                name: "Hyundai / Samsung",
+                scores: { financial: 9, nonFinancial: 10, career: 8, environment: 6, culture: 10 },
+                details: {
+                    financial: "Thưởng Tết 4-6 tháng lương, phụ cấp trách nhiệm cao.",
+                    nonFinancial: "Hỗ trợ học phí cho con, khu nghỉ dưỡng riêng, quà cáp lễ tết hậu hĩnh.",
+                    career: "Thăng tiến theo thâm niên và lòng trung thành.",
+                    environment: "Cường độ cao, văn hóa 'Pali-Pali' (nhanh lên).",
+                    culture: "Thứ bậc nghiêm ngặt (Sunbae-Hoobae), tính tập thể (Nunchi) cực cao."
+                }
+            },
+            analysis: {
+                insight: "Quản lý trong văn hóa Á Đông (Hàn/Nhật) bị ràng buộc bởi 'Trách nhiệm gia đình' và 'Vị thế xã hội'. Lương tháng có thể như nhau, nhưng 'Phúc lợi bao cấp' (trường học cho con, nghỉ dưỡng cho vợ chồng) mới là mỏ neo giữ chân họ.",
+                diagnosis: "Chúng ta đang thua đối thủ ở nhóm 'Phi tài chính' (Non-financial). Đối thủ đánh vào tâm lý 'làm một người, nuôi cả nhà' và tạo ra văn hóa trung thành tuyệt đối. Công ty ta offer tốt về môi trường thoải mái hơn, nhưng chưa đủ sức nặng về 'An sinh xã hội' cho gia đình họ.",
+                strategy: "Xây dựng gói 'Total Rewards' nhắm vào gia đình: Học bổng cho con cái nhân viên, bảo hiểm sức khỏe cho tứ thân phụ mẫu. Đánh vào niềm tự hào của người quản lý khi họ có thể lo lắng được cho gia đình nhờ làm việc tại công ty."
+            }
+        };
+
+        const INITIAL_DATA = {
+            persona: {
+                name: "Nhập tên vị trí...",
+                expectations: { financial: 5, nonFinancial: 5, career: 5, environment: 5, culture: 5 },
+                notes: ""
+            },
+            company: {
+                name: "Công ty Chúng ta",
+                scores: { financial: 5, nonFinancial: 5, career: 5, environment: 5, culture: 5 },
+                details: { financial: "", nonFinancial: "", career: "", environment: "", culture: "" }
+            },
+            competitor: {
+                name: "Đối thủ",
+                scores: { financial: 5, nonFinancial: 5, career: 5, environment: 5, culture: 5 },
+                details: { financial: "", nonFinancial: "", career: "", environment: "", culture: "" }
+            }
+        };
+
+        const CATEGORIES = [
+            { id: 'financial', label: 'Tài chính (Tiền)', icon: DollarSign, desc: 'Lương, thưởng, phụ cấp, ESOP...' },
+            { id: 'nonFinancial', label: 'Phi Tài chính', icon: Heart, desc: 'Bảo hiểm, nghỉ phép, du lịch, laptop...' },
+            { id: 'career', label: 'Thăng tiến', icon: TrendingUp, desc: 'Đào tạo, luân chuyển, lộ trình...' },
+            { id: 'environment', label: 'Môi trường', icon: ShieldCheck, desc: 'An toàn, không gian, work-life balance...' },
+            { id: 'culture', label: 'Văn hóa', icon: Users, desc: 'Giá trị, lãnh đạo, gắn kết...' }
+        ];
+
+        // --- COMPONENTS ---
+
+        const Tooltip = ({ text }) => (
+            <div className="group relative inline-block ml-2">
+                <Info size={16} className="text-gray-400 cursor-help" />
+                <div className="invisible group-hover:visible absolute z-10 w-64 p-2 mt-2 text-xs text-white bg-gray-800 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 -left-20 top-full shadow-lg">
+                    {text}
+                </div>
+            </div>
+        );
+
+        const ScoreInput = ({ label, value, onChange, desc }) => (
+            <div className="mb-4">
+                <div className="flex items-center justify-between mb-1">
+                    <label className="text-sm font-medium text-gray-700 flex items-center">
+                        {label}
+                        <Tooltip text={desc} />
+                    </label>
+                    <span className={`text-sm font-bold ${value >= 8 ? 'text-green-600' : value >= 5 ? 'text-yellow-600' : 'text-red-600'}`}>
+                        {value}/10
+                    </span>
+                </div>
+                <input
+                    type="range"
+                    min="1"
+                    max="10"
+                    value={value}
+                    onChange={(e) => onChange(parseInt(e.target.value))}
+                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                />
+            </div>
+        );
+
+        const TextArea = ({ label, value, onChange, placeholder }) => (
+            <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                <textarea
+                    className="w-full p-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    rows="3"
+                    value={value || ''}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder={placeholder}
+                />
+            </div>
+        );
+
+        const TemplateMatrix = ({ data, onApply }) => {
+            return (
+                <div className="animate-fade-in space-y-6">
+                    <div className="flex justify-between items-start">
+                        <div>
+                        <h3 className="text-xl font-bold text-blue-900">{data.persona.name}</h3>
+                        <p className="text-sm text-gray-600 italic mt-1 bg-yellow-50 inline-block px-2 py-1 rounded border border-yellow-200">
+                            Insight: "{data.persona.notes}"
+                        </p>
+                        </div>
+                        <button 
+                        onClick={onApply}
+                        className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-sm text-sm font-medium transition-colors"
+                        >
+                        <Copy size={16} className="mr-2" /> Áp dụng mẫu này
+                        </button>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
+                        <table className="min-w-full divide-y divide-gray-200 bg-white text-sm">
+                        <thead className="bg-gray-50">
+                            <tr>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-600 w-1/5">Yếu tố EVP</th>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-800 w-1/5 bg-yellow-50">Kỳ vọng (1-10)</th>
+                            <th className="px-4 py-3 text-left font-semibold text-blue-700 w-1/5 bg-blue-50">{data.company.name}</th>
+                            <th className="px-4 py-3 text-left font-semibold text-red-700 w-1/5 bg-red-50">{data.competitor.name}</th>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-600 w-1/5">Gap Analysis</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {CATEGORIES.map(cat => {
+                            const exp = data.persona.expectations[cat.id];
+                            const myScore = data.company.scores[cat.id];
+                            const oppScore = data.competitor.scores[cat.id];
+                            const gap = myScore - exp;
+                            
+                            return (
+                                <tr key={cat.id} className="hover:bg-gray-50">
+                                <td className="px-4 py-3 font-medium text-gray-900 flex items-center">
+                                    <cat.icon size={16} className="mr-2 text-gray-500"/> {cat.label}
+                                </td>
+                                <td className="px-4 py-3 text-gray-900 bg-yellow-50 font-bold text-center border-l border-yellow-100">
+                                    {exp}
+                                </td>
+                                <td className="px-4 py-3 border-l border-blue-100 bg-blue-50">
+                                    <div className="font-bold text-blue-700 mb-1">{myScore}/10</div>
+                                    <div className="text-xs text-gray-600 line-clamp-2">{data.company.details[cat.id]}</div>
+                                </td>
+                                <td className="px-4 py-3 border-l border-red-100 bg-red-50">
+                                    <div className="font-bold text-red-700 mb-1">{oppScore}/10</div>
+                                    <div className="text-xs text-gray-600 line-clamp-2">{data.competitor.details[cat.id]}</div>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-gray-600 border-l border-gray-100">
+                                    {gap < -2 ? (
+                                    <span className="text-red-600 font-bold flex items-center"><AlertTriangle size={12} className="mr-1"/> Critical Gap</span>
+                                    ) : (myScore - oppScore > 1) ? (
+                                    <span className="text-green-600 font-bold flex items-center"><CheckCircle2 size={12} className="mr-1"/> USP</span>
+                                    ) : (
+                                    <span>--</span>
+                                    )}
+                                </td>
+                                </tr>
+                            )
+                            })}
+                        </tbody>
+                        </table>
+                    </div>
+
+                    {data.analysis && (
+                        <div className="bg-gradient-to-br from-indigo-50 to-white border border-indigo-100 rounded-xl p-6 shadow-sm">
+                        <h4 className="text-lg font-bold text-indigo-900 mb-4 flex items-center">
+                            <Lightbulb className="mr-2 text-yellow-500" /> Phân tích Chiến lược & Bài học
+                        </h4>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="space-y-2">
+                            <h5 className="font-bold text-indigo-700 border-b border-indigo-200 pb-1">1. Thấu hiểu Insight</h5>
+                            <p className="text-sm text-gray-700 leading-relaxed text-justify">
+                                {data.analysis.insight}
+                            </p>
+                            </div>
+                            <div className="space-y-2">
+                            <h5 className="font-bold text-red-700 border-b border-red-200 pb-1">2. Chẩn đoán Sai lầm</h5>
+                            <p className="text-sm text-gray-700 leading-relaxed text-justify">
+                                {data.analysis.diagnosis}
+                            </p>
+                            </div>
+                            <div className="space-y-2">
+                            <h5 className="font-bold text-green-700 border-b border-green-200 pb-1">3. Giải pháp Đề xuất</h5>
+                            <p className="text-sm text-gray-700 leading-relaxed text-justify">
+                                {data.analysis.strategy}
+                            </p>
+                            </div>
+                        </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+
+        function EVPApp() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [data, setData] = useState(SAMPLE_SALES);
+            const [notification, setNotification] = useState(null);
+            const [templateTab, setTemplateTab] = useState('sales');
+
+            useEffect(() => {
+                const savedData = localStorage.getItem('evpData');
+                if (savedData) {
+                    setData(JSON.parse(savedData));
+                }
+            }, []);
+
+            const showNotification = (msg) => {
+                setNotification(msg);
+                setTimeout(() => setNotification(null), 3000);
+            }
+
+            const saveData = () => {
+                localStorage.setItem('evpData', JSON.stringify(data));
+                showNotification("Đã lưu dữ liệu thành công!");
+            };
+
+            const resetData = () => {
+                if(window.confirm("Bạn có chắc muốn xóa hết dữ liệu hiện tại để làm lại từ đầu?")) {
+                    setData(INITIAL_DATA);
+                    showNotification("Đã reset về dữ liệu trắng!");
+                }
+            };
+
+            const loadTemplate = (templateData) => {
+                if(window.confirm("Hành động này sẽ ghi đè dữ liệu hiện tại của bạn bằng dữ liệu mẫu. Bạn có chắc không?")) {
+                    setData(templateData);
+                    setActiveTab('analysis'); 
+                    showNotification("Đã áp dụng mẫu thành công!");
+                }
+            };
+
+            const updateScore = (section, category, value) => {
+                setData(prev => ({
+                    ...prev,
+                    [section]: {
+                        ...prev[section],
+                        scores: {
+                            ...prev[section].scores || prev[section].expectations,
+                            [category]: value
+                        },
+                        expectations: section === 'persona' ? {
+                            ...prev.persona.expectations,
+                            [category]: value
+                        } : undefined
+                    }
+                }));
+            };
+
+            const updateDetail = (section, category, text) => {
+                if (section === 'persona') return;
+                setData(prev => ({
+                    ...prev,
+                    [section]: {
+                        ...prev[section],
+                        details: {
+                            ...prev[section].details,
+                            [category]: text
+                        }
+                    }
+                }));
+            };
+
+            const DashboardView = () => (
+                <div className="space-y-8 animate-fade-in">
+                    <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-6 rounded-xl shadow-lg">
+                        <h2 className="text-2xl font-bold mb-2 flex items-center">
+                        <HelpCircle className="mr-3" /> Cẩm nang Xây dựng EVP Hiệu quả
+                        </h2>
+                        <p className="text-blue-100 text-lg">
+                        EVP (Employee Value Proposition) không chỉ là lương. Đó là tổng hòa những gì nhân viên nhận được khi họ cống hiến năng lực cho doanh nghiệp.
+                        </p>
+                    </div>
+                
+                    <div>
+                        <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center border-l-4 border-blue-500 pl-3">
+                        1. Cấu trúc 5 Trụ cột EVP (Total Rewards)
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center mb-3 text-green-700">
+                            <DollarSign size={24} className="mr-2" />
+                            <h4 className="font-bold text-lg">1. Tài chính (Financial)</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">Những lợi ích định lượng bằng tiền mặt.</p>
+                            <ul className="text-sm text-gray-700 list-disc list-inside space-y-1 bg-green-50 p-3 rounded">
+                            <li>Lương cơ bản (Base Salary).</li>
+                            <li>Thưởng hiệu suất (KPI/Commission).</li>
+                            <li>Thưởng năm/Lễ tết (13th month).</li>
+                            <li>Phụ cấp (Ăn trưa, xăng xe, điện thoại).</li>
+                            <li>Cổ phiếu thưởng (ESOP).</li>
+                            </ul>
+                        </div>
+                
+                        <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center mb-3 text-pink-600">
+                            <Heart size={24} className="mr-2" />
+                            <h4 className="font-bold text-lg">2. Phúc lợi (Benefits)</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">Đãi ngộ phi tài chính, bảo vệ đời sống.</p>
+                            <ul className="text-sm text-gray-700 list-disc list-inside space-y-1 bg-pink-50 p-3 rounded">
+                            <li>Bảo hiểm sức khỏe (PVI/Bảo Việt...).</li>
+                            <li>Ngày nghỉ phép (Annual Leave).</li>
+                            <li>Du lịch (Company Trip).</li>
+                            <li>Laptop/Thiết bị làm việc.</li>
+                            <li>Gói hỗ trợ gia đình/con cái.</li>
+                            </ul>
+                        </div>
+                
+                        <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center mb-3 text-blue-600">
+                            <TrendingUp size={24} className="mr-2" />
+                            <h4 className="font-bold text-lg">3. Sự nghiệp (Career)</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">Cơ hội phát triển tương lai.</p>
+                            <ul className="text-sm text-gray-700 list-disc list-inside space-y-1 bg-blue-50 p-3 rounded">
+                            <li>Lộ trình thăng tiến rõ ràng.</li>
+                            <li>Đào tạo & Phát triển (Training).</li>
+                            <li>Luân chuyển nội bộ (Rotation).</li>
+                            <li>Cơ hội làm dự án lớn/quan trọng.</li>
+                            <li>Mentor/Coaching từ sếp giỏi.</li>
+                            </ul>
+                        </div>
+                
+                        <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center mb-3 text-purple-600">
+                            <ShieldCheck size={24} className="mr-2" />
+                            <h4 className="font-bold text-lg">4. Môi trường (Environment)</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">Không gian và cảm giác làm việc.</p>
+                            <ul className="text-sm text-gray-700 list-disc list-inside space-y-1 bg-purple-50 p-3 rounded">
+                            <li>An toàn vật lý & An toàn tâm lý.</li>
+                            <li>Cân bằng cuộc sống (Work-Life Balance).</li>
+                            <li>Văn phòng đẹp, tiện nghi (Pantry, Gym).</li>
+                            <li>Sự linh hoạt (Hybrid working, Flex time).</li>
+                            <li>Công cụ/Quy trình làm việc mượt mà.</li>
+                            </ul>
+                        </div>
+                
+                        <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center mb-3 text-orange-600">
+                            <Users size={24} className="mr-2" />
+                            <h4 className="font-bold text-lg">5. Văn hóa (Culture)</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">Giá trị tinh thần và con người.</p>
+                            <ul className="text-sm text-gray-700 list-disc list-inside space-y-1 bg-orange-50 p-3 rounded">
+                            <li>Sứ mệnh & Tầm nhìn ý nghĩa.</li>
+                            <li>Phong cách lãnh đạo (Sếp).</li>
+                            <li>Sự công nhận & Tôn trọng.</li>
+                            <li>Tính minh bạch & Công bằng.</li>
+                            <li>Đồng nghiệp (Teamwork).</li>
+                            </ul>
+                        </div>
+                        </div>
+                    </div>
+                
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                        <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center border-l-4 border-indigo-500 pl-3">
+                        2. Phương pháp luận: Gap Analysis (Phân tích Khoảng cách)
+                        </h3>
+                        <div className="space-y-4 text-gray-700">
+                        <p>Để có chiến lược nhân sự đúng, ta phải so sánh 3 góc độ:</p>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                            <div className="p-4 bg-gray-100 rounded-lg">
+                            <div className="font-bold text-lg mb-1">A. Kỳ vọng</div>
+                            <div className="text-sm text-gray-600">Ứng viên muốn gì?</div>
+                            </div>
+                            <div className="p-4 bg-blue-100 rounded-lg">
+                            <div className="font-bold text-lg text-blue-800 mb-1">B. Thực tế</div>
+                            <div className="text-sm text-blue-600">Ta đang có gì?</div>
+                            </div>
+                            <div className="p-4 bg-red-100 rounded-lg">
+                            <div className="font-bold text-lg text-red-800 mb-1">C. Đối thủ</div>
+                            <div className="text-sm text-red-600">Họ đang có gì?</div>
+                            </div>
+                        </div>
+                        
+                        <div className="mt-4 space-y-3">
+                            <div className="flex items-start">
+                            <AlertTriangle className="text-red-500 mr-2 mt-1 flex-shrink-0" />
+                            <div>
+                                <span className="font-bold text-red-700">Rủi ro giữ chân (Retention Gap):</span> Khi B (Ta) thấp hơn A (Kỳ vọng).
+                                <p className="text-sm text-gray-600">Nhân viên sẽ rời bỏ công ty vì nhu cầu không được đáp ứng.</p>
+                            </div>
+                            </div>
+                            <div className="flex items-start">
+                            <Target className="text-orange-500 mr-2 mt-1 flex-shrink-0" />
+                            <div>
+                                <span className="font-bold text-orange-700">Rủi ro tuyển dụng (Recruitment Gap):</span> Khi B (Ta) thấp hơn C (Đối thủ).
+                                <p className="text-sm text-gray-600">Ứng viên sẽ chọn đối thủ thay vì chọn ta.</p>
+                            </div>
+                            </div>
+                            <div className="flex items-start">
+                            <CheckCircle2 className="text-green-500 mr-2 mt-1 flex-shrink-0" />
+                            <div>
+                                <span className="font-bold text-green-700">Điểm bán hàng độc nhất (USP):</span> Khi B (Ta) cao hơn C (Đối thủ).
+                                <p className="text-sm text-gray-600">Đây là vũ khí để truyền thông trong JD và phỏng vấn.</p>
+                            </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+                
+                    <div>
+                        <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center border-l-4 border-green-500 pl-3">
+                        3. Quy trình sử dụng App
+                        </h3>
+                        <div className="space-y-4">
+                        <div className="flex">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mr-4">1</div>
+                            <div>
+                            <h4 className="font-bold text-lg">Tham khảo Mẫu (Benchmark)</h4>
+                            <p className="text-gray-600 text-sm">Vào tab "Thư viện Mẫu", chọn vị trí tương đồng (Sales, Engineer...) để xem ví dụ cách chấm điểm và phân tích.</p>
+                            </div>
+                        </div>
+                        <div className="flex">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mr-4">2</div>
+                            <div>
+                            <h4 className="font-bold text-lg">Xác định Chân dung (Persona)</h4>
+                            <p className="text-gray-600 text-sm">Vào tab "Chân dung", nhập tên vị trí bạn đang đau đầu tuyển dụng. Chấm điểm xem họ coi trọng điều gì nhất (Insight).</p>
+                            </div>
+                        </div>
+                        <div className="flex">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mr-4">3</div>
+                            <div>
+                            <h4 className="font-bold text-lg">Đánh giá Thực tế (Audit)</h4>
+                            <p className="text-gray-600 text-sm">Vào tab "Đánh giá", nhập điểm trung thực cho công ty mình và đối thủ cạnh tranh trực tiếp.</p>
+                            </div>
+                        </div>
+                        <div className="flex">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mr-4">4</div>
+                            <div>
+                            <h4 className="font-bold text-lg">Phân tích & Hành động</h4>
+                            <p className="text-gray-600 text-sm">Sang tab "Phân tích" xem biểu đồ. App sẽ tự động chỉ ra đâu là yếu tố cần cải thiện (Fix) và đâu là yếu tố cần truyền thông (Promote).</p>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const TemplatesView = () => (
+                <div className="space-y-6">
+                <div className="bg-white p-4 rounded-xl shadow-sm">
+                    <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <BookOpen className="mr-2" /> Thư viện Mẫu (Case Studies)
+                    </h2>
+                    <p className="text-gray-600 mb-6">Chọn các tab bên dưới để xem ví dụ ma trận EVP cho các vị trí đặc thù:</p>
+                    
+                    <div className="border-b border-gray-200 mb-6">
+                    <nav className="-mb-px flex space-x-8 overflow-x-auto" aria-label="Tabs">
+                        {[
+                        { id: 'sales', name: '1. Vị trí Sales B2B' },
+                        { id: 'hoangminh', name: '2. Sales Hoàng Minh Mobile' },
+                        { id: 'german', name: '3. Kỹ sư Tự động hóa (Đức)' },
+                        { id: 'hyundai', name: '4. Quản lý Hyundai' },
+                        ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setTemplateTab(tab.id)}
+                            className={`
+                            whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm
+                            ${templateTab === tab.id
+                                ? 'border-blue-500 text-blue-600'
+                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                            `}
+                        >
+                            {tab.name}
+                        </button>
+                        ))}
+                    </nav>
+                    </div>
+
+                    {templateTab === 'sales' && <TemplateMatrix data={SAMPLE_SALES} onApply={() => loadTemplate(SAMPLE_SALES)} />}
+                    {templateTab === 'hoangminh' && <TemplateMatrix data={SAMPLE_HOANGMINH_SALES} onApply={() => loadTemplate(SAMPLE_HOANGMINH_SALES)} />}
+                    {templateTab === 'german' && <TemplateMatrix data={SAMPLE_GERMAN_ENGINEER} onApply={() => loadTemplate(SAMPLE_GERMAN_ENGINEER)} />}
+                    {templateTab === 'hyundai' && <TemplateMatrix data={SAMPLE_HYUNDAI_MANAGER} onApply={() => loadTemplate(SAMPLE_HYUNDAI_MANAGER)} />}
+                </div>
+                </div>
+            );
+
+            const PersonaView = ({ data, updateScore, setData }) => (
+                <div className="space-y-6">
+                <div className="bg-white p-6 rounded-xl shadow-sm">
+                    <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <Users className="mr-2" /> 1. Chân dung Ứng viên (Persona)
+                    </h2>
+                    <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Vị trí / Chức danh</label>
+                    <input 
+                        type="text" 
+                        value={data.persona.name} 
+                        onChange={(e) => setData({...data, persona: {...data.persona, name: e.target.value}})}
+                        className="w-full p-2 border border-gray-300 rounded-md"
+                    />
+                    </div>
+                    
+                    <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Insight (Họ khao khát điều gì nhất?)</label>
+                    <textarea
+                        className="w-full p-2 border border-gray-300 rounded-md text-sm"
+                        rows="2"
+                        value={data.persona.notes}
+                        onChange={(e) => setData({...data, persona: {...data.persona, notes: e.target.value}})}
+                    />
+                    </div>
+
+                    <h3 className="text-md font-semibold text-gray-700 mb-3 bg-gray-50 p-2 rounded">Mức độ kỳ vọng (1 = Không quan tâm, 10 = Bắt buộc phải có)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {CATEGORIES.map(cat => (
+                        <ScoreInput 
+                        key={cat.id}
+                        label={cat.label}
+                        desc={cat.desc}
+                        value={data.persona.expectations[cat.id]}
+                        onChange={(val) => updateScore('persona', cat.id, val)}
+                        />
+                    ))}
+                    </div>
+                </div>
+                </div>
+            );
+
+            const InputView = ({ data, updateScore, updateDetail, setData }) => (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-blue-500">
+                    <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <Building2 className="mr-2" /> 2. Đánh giá Nội bộ (Công ty ta)
+                    </h2>
+                    <input 
+                        type="text" 
+                        value={data.company.name} 
+                        onChange={(e) => setData({...data, company: {...data.company, name: e.target.value}})}
+                        className="w-full p-2 border border-gray-300 rounded-md mb-6 font-semibold"
+                    />
+                    
+                    <div className="space-y-6">
+                    {CATEGORIES.map(cat => (
+                        <div key={cat.id} className="p-3 bg-gray-50 rounded-lg">
+                        <ScoreInput 
+                            label={`Điểm đáp ứng: ${cat.label}`}
+                            desc={cat.desc}
+                            value={data.company.scores[cat.id]}
+                            onChange={(val) => updateScore('company', cat.id, val)}
+                        />
+                        <TextArea 
+                            label="Bằng chứng (Chúng ta có gì?)"
+                            value={data.company.details[cat.id]}
+                            onChange={(val) => updateDetail('company', cat.id, val)}
+                            placeholder="..."
+                        />
+                        </div>
+                    ))}
+                    </div>
+                </div>
+
+                <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-red-500">
+                    <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <Swords className="mr-2" /> 3. Đánh giá Đối thủ
+                    </h2>
+                    <input 
+                        type="text" 
+                        value={data.competitor.name} 
+                        onChange={(e) => setData({...data, competitor: {...data.competitor, name: e.target.value}})}
+                        className="w-full p-2 border border-gray-300 rounded-md mb-6 font-semibold"
+                    />
+
+                    <div className="space-y-6">
+                    {CATEGORIES.map(cat => (
+                        <div key={cat.id} className="p-3 bg-gray-50 rounded-lg">
+                        <ScoreInput 
+                            label={`Điểm sức mạnh họ: ${cat.label}`}
+                            desc={cat.desc}
+                            value={data.competitor.scores[cat.id]}
+                            onChange={(val) => updateScore('competitor', cat.id, val)}
+                        />
+                        <TextArea 
+                            label="Bằng chứng (Họ offer gì?)"
+                            value={data.competitor.details[cat.id]}
+                            onChange={(val) => updateDetail('competitor', cat.id, val)}
+                            placeholder="..."
+                        />
+                        </div>
+                    ))}
+                    </div>
+                </div>
+                </div>
+            );
+
+            const AnalysisView = ({ data }) => {
+                const getGap = (catId) => {
+                const companyScore = data.company.scores[catId];
+                const competitorScore = data.competitor.scores[catId];
+                const expectation = data.persona.expectations[catId];
+
+                const retentionGap = companyScore - expectation;
+                const recruitmentGap = companyScore - competitorScore;
+
+                return { retentionGap, recruitmentGap };
+                };
+
+                return (
+                <div className="space-y-8 animate-fade-in">
+                    
+                    <div className="bg-white p-6 rounded-xl shadow-sm">
+                    <h3 className="text-lg font-bold text-gray-800 mb-6">Biểu đồ Radar (Dạng thanh)</h3>
+                    <div className="space-y-6">
+                        {CATEGORIES.map(cat => (
+                        <div key={cat.id}>
+                            <div className="flex justify-between mb-2">
+                            <span className="font-semibold text-gray-700 flex items-center text-sm sm:text-base">
+                                <cat.icon size={16} className="mr-2"/> {cat.label}
+                            </span>
+                            </div>
+                            <div className="relative h-8 bg-gray-100 rounded-full overflow-hidden flex">
+                                <div 
+                                className="absolute top-0 bottom-0 w-1 bg-gray-900 z-20 shadow-xl" 
+                                style={{ left: `${data.persona.expectations[cat.id] * 10}%` }}
+                                title={`Kỳ vọng: ${data.persona.expectations[cat.id]}`}
+                                ></div>
+                                
+                                <div 
+                                className="h-full bg-blue-500 opacity-80 flex items-center justify-center text-xs text-white transition-all duration-500"
+                                style={{ width: `${data.company.scores[cat.id] * 10}%` }}
+                                >
+                                {data.company.scores[cat.id]} (Ta)
+                                </div>
+
+                                <div 
+                                className="absolute h-3 top-2.5 bg-red-500 opacity-50 transition-all duration-500"
+                                style={{ width: `${data.competitor.scores[cat.id] * 10}%` }}
+                                ></div>
+                            </div>
+                            <div className="flex justify-between text-xs text-gray-500 mt-1">
+                                <span className="flex items-center"><div className="w-3 h-3 bg-blue-500 mr-1 rounded"></div> {data.company.name}</span>
+                                <span className="flex items-center font-bold text-gray-700"><div className="w-0.5 h-3 bg-gray-900 mr-1"></div> Kỳ vọng: {data.persona.expectations[cat.id]}</span>
+                                <span className="flex items-center"><div className="w-3 h-3 bg-red-500 mr-1 rounded opacity-50"></div> {data.competitor.name}: {data.competitor.scores[cat.id]}</span>
+                            </div>
+                        </div>
+                        ))}
+                    </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {CATEGORIES.map(cat => {
+                        const { retentionGap, recruitmentGap } = getGap(cat.id);
+                        let status = 'neutral';
+                        let message = '';
+
+                        if (retentionGap < -2) {
+                            status = 'danger';
+                            message = "BÁO ĐỘNG: Không đáp ứng kỳ vọng tối thiểu.";
+                        } else if (recruitmentGap < -2) {
+                            status = 'warning';
+                            message = "BẤT LỢI: Thua kém đối thủ rõ rệt.";
+                        } else if (recruitmentGap > 1 && retentionGap > -1) {
+                            status = 'success';
+                            message = "LỢI THẾ CẠNH TRANH (USP).";
+                        } else {
+                            message = "Mức độ cạnh tranh trung bình.";
+                        }
+
+                        const borderColor = status === 'danger' ? 'border-red-500' : status === 'warning' ? 'border-orange-500' : status === 'success' ? 'border-green-500' : 'border-gray-200';
+                        const bgColor = status === 'danger' ? 'bg-red-50' : status === 'warning' ? 'bg-orange-50' : status === 'success' ? 'bg-green-50' : 'bg-white';
+
+                        return (
+                        <div key={cat.id} className={`p-4 rounded-lg border-l-4 shadow-sm ${borderColor} ${bgColor}`}>
+                            <h4 className="font-bold text-gray-800 flex items-center">
+                            <cat.icon size={18} className="mr-2" /> {cat.label}
+                            </h4>
+                            <div className="mt-2 text-sm text-gray-600 space-y-2">
+                            <div className="flex justify-between border-b border-gray-200 pb-1">
+                                <span>Ta: {data.company.details[cat.id] || "--"}</span>
+                                <span className="font-bold">{data.company.scores[cat.id]}/10</span>
+                            </div>
+                            <div className="flex justify-between text-gray-500">
+                                <span>Họ: {data.competitor.details[cat.id] || "--"}</span>
+                                <span>{data.competitor.scores[cat.id]}/10</span>
+                            </div>
+                            </div>
+                            <div className="mt-3 pt-2">
+                                <p className={`text-sm font-bold ${status === 'danger' ? 'text-red-700' : status === 'warning' ? 'text-orange-700' : status === 'success' ? 'text-green-700' : 'text-gray-600'}`}>
+                                {message}
+                                </p>
+                            </div>
+                        </div>
+                        );
+                    })}
+                    </div>
+
+                    <div className="bg-gradient-to-r from-blue-900 to-slate-800 text-white p-6 rounded-xl shadow-lg">
+                    <h3 className="text-xl font-bold mb-4 flex items-center"><CheckCircle2 className="mr-2"/> Kế hoạch hành động đề xuất</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+                        <div className="bg-white/10 p-4 rounded backdrop-blur-sm">
+                            <p className="font-bold text-red-200 mb-2 border-b border-white/20 pb-2">ƯU TIÊN CẢI THIỆN (Fix)</p>
+                            <ul className="list-disc list-inside space-y-1">
+                            {CATEGORIES.filter(c => getGap(c.id).retentionGap < -2).length > 0 
+                                ? CATEGORIES.filter(c => getGap(c.id).retentionGap < -2).map(c => <li key={c.id}>{c.label}</li>)
+                                : <li className="text-gray-300 italic">Hiện tại không có mục báo động đỏ.</li>}
+                            </ul>
+                        </div>
+                        <div className="bg-white/10 p-4 rounded backdrop-blur-sm">
+                            <p className="font-bold text-green-200 mb-2 border-b border-white/20 pb-2">ĐẨY MẠNH TRUYỀN THÔNG (Promote)</p>
+                            <ul className="list-disc list-inside space-y-1">
+                            {CATEGORIES.filter(c => getGap(c.id).recruitmentGap > 1).length > 0
+                                ? CATEGORIES.filter(c => getGap(c.id).recruitmentGap > 1).map(c => <li key={c.id}>{c.label}</li>)
+                                : <li className="text-gray-300 italic">Chưa có điểm mạnh vượt trội (USP) rõ ràng.</li>}
+                            </ul>
+                        </div>
+                        <div className="bg-white/10 p-4 rounded backdrop-blur-sm">
+                            <p className="font-bold text-blue-200 mb-2 border-b border-white/20 pb-2">GÓC NHÌN TUYỂN DỤNG</p>
+                            <p className="italic mb-2">"{data.persona.notes}"</p>
+                            <p>
+                            Nếu chưa tuyển được người, khả năng cao do: <br/>
+                            <span className="font-bold text-yellow-300">
+                            {CATEGORIES.some(c => getGap(c.id).recruitmentGap < -2) 
+                                ? CATEGORIES.filter(c => getGap(c.id).recruitmentGap < -2).map(c => c.label).join(", ") + " thua kém đối thủ."
+                                : "Thương hiệu tuyển dụng chưa đủ hấp dẫn dù phúc lợi ổn."}
+                            </span>
+                            </p>
+                        </div>
+                    </div>
+                    </div>
+
+                </div>
+                );
+            };
+
+            const renderContent = () => {
+                switch (activeTab) {
+                case 'dashboard': return <DashboardView />;
+                case 'templates': return <TemplatesView />;
+                case 'persona': return <PersonaView data={data} updateScore={updateScore} setData={setData} />;
+                case 'input': return <InputView data={data} updateScore={updateScore} updateDetail={updateDetail} setData={setData} />;
+                case 'analysis': return <AnalysisView data={data} />;
+                default: return <DashboardView />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
+                <nav className="bg-white shadow-md sticky top-0 z-50">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex justify-between h-16">
+                        <div className="flex items-center">
+                        <BarChart3 className="h-8 w-8 text-blue-600 mr-2" />
+                        <span className="font-bold text-xl tracking-tight text-gray-800 hidden sm:block">EVP Master</span>
+                        </div>
+                        <div className="flex space-x-1 sm:space-x-4 overflow-x-auto no-scrollbar">
+                        {[
+                            { id: 'dashboard', label: 'Hướng dẫn', icon: Info },
+                            { id: 'templates', label: 'Thư viện Mẫu', icon: BookOpen },
+                            { id: 'persona', label: 'Chân dung', icon: Users },
+                            { id: 'input', label: 'Đánh giá', icon: Briefcase },
+                            { id: 'analysis', label: 'Phân tích', icon: TrendingUp },
+                        ].map((tab) => (
+                            <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`inline-flex items-center px-3 pt-1 border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${
+                                activeTab === tab.id
+                                ? 'border-blue-500 text-blue-700 bg-blue-50/50'
+                                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 hover:bg-gray-50'
+                            }`}
+                            >
+                            <tab.icon size={16} className="mr-2 hidden sm:block" />
+                            {tab.label}
+                            </button>
+                        ))}
+                        </div>
+                    </div>
+                    </div>
+                </nav>
+
+                <div className="bg-white border-b border-gray-200">
+                    <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center flex-wrap gap-2">
+                    <div className="text-sm text-gray-500">
+                        Đang làm việc với: <span className="font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">{data.persona.name}</span>
+                    </div>
+                    <div className="flex space-x-2">
+                        <button onClick={resetData} className="flex items-center px-3 py-1.5 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded transition-colors">
+                        <Trash2 size={14} className="mr-1.5"/> Tạo mới
+                        </button>
+                        <button onClick={saveData} className="flex items-center px-3 py-1.5 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded font-medium shadow-sm transition-colors">
+                        <Save size={14} className="mr-1.5"/> Lưu lại
+                        </button>
+                    </div>
+                    </div>
+                </div>
+
+                <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                    {notification && (
+                        <div className="fixed top-20 right-4 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-xl animate-bounce z-50 flex items-center">
+                        <CheckCircle2 size={20} className="mr-2 text-green-400"/>
+                        {notification}
+                        </div>
+                    )}
+                    
+                    {renderContent()}
+                </main>
+
+                <footer className="bg-white border-t mt-12 py-8">
+                    <div className="max-w-7xl mx-auto px-4 text-center text-gray-500 text-sm">
+                        <p className="font-semibold">EVP Master - Strategic HR Tool</p>
+                        <p className="mt-2 text-xs">Dữ liệu của bạn được lưu trữ an toàn trên trình duyệt này (LocalStorage).<br/>Không có dữ liệu nào được gửi đi máy chủ.</p>
+                    </div>
+                </footer>
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<EVPApp />);
+    </script>
+</body>
+</html>
